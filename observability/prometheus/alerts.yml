@@ -1,0 +1,45 @@
+# Symptom-based alerts only: names/annotations never reveal the root cause.
+groups:
+  - name: symptoms
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          sum by (service) (rate(http_requests_total{status=~"5.."}[1m]))
+            / sum by (service) (rate(http_requests_total[1m])) > 0.05
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: "High 5xx rate on {{ $labels.service }}"
+          description: "{{ $labels.service }} 5xx ratio is {{ $value | humanizePercentage }} over 1m"
+
+      - alert: HighLatencyP95
+        expr: |
+          histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket[1m]))) > 0.75
+        for: 30s
+        labels: { severity: warning }
+        annotations:
+          summary: "High p95 latency on {{ $labels.service }}"
+          description: "{{ $labels.service }} p95 latency is {{ $value | humanizeDuration }}"
+
+      - alert: HighMemoryUsage
+        expr: process_resident_memory_bytes > 150 * 1024 * 1024
+        for: 30s
+        labels: { severity: warning }
+        annotations:
+          summary: "High memory usage on {{ $labels.service }}"
+          description: "{{ $labels.service }} RSS is {{ $value | humanize1024 }}B"
+
+      - alert: ServiceRestarted
+        expr: changes(process_start_time_seconds[2m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }} restarted"
+          description: "{{ $labels.service }} process start time changed in the last 2m"
+
+      - alert: ServiceDown
+        expr: up == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.service }} is down"
+          description: "Prometheus cannot scrape {{ $labels.service }}"

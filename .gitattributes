@@ -1,0 +1,5 @@
+# Keep LF line endings everywhere (important on Windows: files are mounted into Linux containers)
+* text=auto eol=lf
+*.zip binary
+*.png binary
+*.gif binary
