@@ -11,14 +11,15 @@ services:
   # ------------------------------------------------------------------ demo shop
   postgres:
     image: postgres:16-alpine
-    environment: {POSTGRES_USER: demo, POSTGRES_PASSWORD: demo, POSTGRES_DB: shop}
+    environment:
+      { POSTGRES_USER: demo, POSTGRES_PASSWORD: demo, POSTGRES_DB: shop }
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U demo -d shop"]
       interval: 3s
       retries: 20
 
-  repo-init:               # seeds the demo git repo (deploy history the agent will read)
+  repo-init: # seeds the demo git repo (deploy history the agent will read)
     build: ./demo-app/fault_injector
     image: first-responder-injector
     command: ["init-repo"]
@@ -28,15 +29,15 @@ services:
   fraud:
     <<: *app
     command: uvicorn services.fraud.main:app --host 0.0.0.0 --port 8000 --no-access-log --log-level warning
-    environment: {FAULT_DIR: /faults}
+    environment: { FAULT_DIR: /faults }
 
   payments:
     <<: *app
     command: uvicorn services.payments.main:app --host 0.0.0.0 --port 8000 --no-access-log --log-level warning
-    environment: {FAULT_DIR: /faults, FRAUD_URL: "http://fraud:8000"}
+    environment: { FAULT_DIR: /faults, FRAUD_URL: "http://fraud:8000" }
     depends_on:
-      repo-init: {condition: service_completed_successfully}
-      fraud: {condition: service_started}
+      repo-init: { condition: service_completed_successfully }
+      fraud: { condition: service_started }
 
   orders:
     <<: *app
@@ -47,21 +48,21 @@ services:
       PAYMENTS_URL: http://payments:8000
     mem_limit: 320m
     depends_on:
-      postgres: {condition: service_healthy}
-      repo-init: {condition: service_completed_successfully}
-      payments: {condition: service_started}
+      postgres: { condition: service_healthy }
+      repo-init: { condition: service_completed_successfully }
+      payments: { condition: service_started }
 
   gateway:
     <<: *app
     command: uvicorn services.gateway.main:app --host 0.0.0.0 --port 8000 --no-access-log --log-level warning
-    environment: {FAULT_DIR: /faults, ORDERS_URL: "http://orders:8000"}
+    environment: { FAULT_DIR: /faults, ORDERS_URL: "http://orders:8000" }
     ports: ["8080:8000"]
     depends_on: [orders]
 
   loadgen:
     <<: *app
     command: python -m loadgen.main
-    environment: {RATE: "10", GATEWAY_URL: "http://gateway:8000"}
+    environment: { RATE: "14", GATEWAY_URL: "http://gateway:8000" }
     depends_on: [gateway]
 
   # ------------------------------------------------------------------ observability
@@ -82,7 +83,7 @@ services:
     command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
     volumes:
       - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-    ports: ["9093:9093"]
+    ports: ["19093:9093"]
 
   loki:
     image: grafana/loki:3.5.0
@@ -95,7 +96,13 @@ services:
   alloy:
     image: grafana/alloy:v1.10.0
     user: root
-    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    command:
+      [
+        "run",
+        "--server.http.listen-addr=0.0.0.0:12345",
+        "--storage.path=/var/lib/alloy/data",
+        "/etc/alloy/config.alloy",
+      ]
     volumes:
       - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
